@@ -1,0 +1,41 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # Pull the models the agent needs on first start, then keep serving.
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "ollama serve &
+       sleep 3 &&
+       ollama pull llama3.1:8b &&
+       ollama pull qwen2.5:7b &&
+       wait"
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      RESEARCH_AGENT_OLLAMA_BASE_URL: http://ollama:11434
+      RESEARCH_AGENT_DATA_DIR: /app/.data
+    volumes:
+      - agent_data:/app/.data
+    depends_on:
+      - ollama
+
+  ui:
+    build: .
+    command: ["streamlit", "run", "ui/app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    ports:
+      - "8501:8501"
+    environment:
+      RESEARCH_AGENT_API_BASE: http://api:8000
+    depends_on:
+      - api
+
+volumes:
+  ollama_data:
+  agent_data:
